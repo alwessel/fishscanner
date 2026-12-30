@@ -11,7 +11,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-MIN_DISK_SPACE=500000000  # 500MB
+MIN_DISK_SPACE_KB=500000  # 500MB in KB, matches the unit of df -k
 MIN_MEMORY=1000000000     # 1GB
 PYTHON_VERSION="3.12"
 BREW_PACKAGES=("glfw" "python@${PYTHON_VERSION}" "freeglut")
@@ -65,7 +65,7 @@ check_system_requirements() {
     
     # Check disk space
     available_space=$(df -k . | awk 'NR==2 {print $4}')
-    if [ "$available_space" -lt "$MIN_DISK_SPACE" ]; then
+    if [ "$available_space" -lt "$MIN_DISK_SPACE_KB" ]; then
         error_exit "Not enough disk space (need at least 500MB)"
     fi
     
