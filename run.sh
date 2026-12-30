@@ -11,8 +11,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-PYTHON_VERSION="3.11"
-XQUARTZ_TIMEOUT=10
+PYTHON_VERSION="3.12"
 LOG_FILE="fishscanner.log"
 REQUIRED_DIRS=("photos" "ocean/patterns")
 
@@ -35,11 +34,6 @@ error_exit() {
 # Function to show warning
 show_warning() {
     echo -e "${YELLOW}Warning: $1${NC}"
-}
-
-# Function to check if XQuartz is running (checking both process names)
-is_xquartz_running() {
-    pgrep -f "XQuartz" >/dev/null || pgrep -f "Xorg" >/dev/null
 }
 
 # Function to check if virtual environment exists and is valid
@@ -66,32 +60,6 @@ check_directories() {
             error_exit "Required directory '$dir' not found"
         fi
     done
-}
-
-# Function to start XQuartz
-start_xquartz() {
-    if ! is_xquartz_running; then
-        show_progress "Starting XQuartz..."
-        open -a XQuartz
-        
-        # Wait for XQuartz to start (with timeout)
-        echo -n "Waiting for XQuartz to initialize..."
-        for i in $(seq 1 $XQUARTZ_TIMEOUT); do
-            if is_xquartz_running; then
-                echo -e " ${GREEN}ready!${NC}"
-                return 0
-            fi
-            echo -n "."
-            sleep 1
-        done
-        
-        echo -e " ${RED}timeout!${NC}"
-        echo "Please try:"
-        echo "1. Run: open -a XQuartz"
-        echo "2. Log out and log back in"
-        echo "3. Try running this script again"
-        return 1
-    fi
 }
 
 # Main function
@@ -125,23 +93,15 @@ main() {
     
     # Verify OpenGL
     if ! check_opengl; then
-        error_exit "OpenGL not working properly. Please try:\n1. Log out and log back in\n2. Run: brew reinstall freeglut"
+        error_exit "OpenGL not working properly. Please run ./setup.sh to reinstall the Python packages"
     fi
-    
-    # Start XQuartz
-    if ! start_xquartz; then
-        error_exit "Failed to start XQuartz"
-    fi
-    
-    # Set display for OpenGL
-    export DISPLAY=:0
     
     # Run the application
     show_progress "Starting FishScanner application..."
-    python3 main_ocean.py
-    exit_code=$?
+    exit_code=0
+    python3 main_ocean.py || exit_code=$?
 
-    # Exit code 0 means normal termination (ESC pressed)
+    # Exit code 0 means normal termination (ESC pressed or window closed)
     if [ $exit_code -eq 0 ]; then
         echo -e "\nThanks for using FishScanner!"
         exit 0

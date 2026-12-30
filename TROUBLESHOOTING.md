@@ -32,45 +32,34 @@ brew link python@3.12
 python3.12 --version
 ```
 
-### XQuartz Issues
-```
-Error: failed to open display
-```
-**Solutions:**
-1. Make sure you've logged out and back in after installing XQuartz
-2. Try these commands:
+### Leftovers from the XQuartz version
+Earlier versions needed XQuartz and freeglut on macOS. Both are no longer used by FishScanner.
+
+- Remove the line `export DISPLAY=:0` from `~/.zshrc`. It was added by the old `setup.sh`.
+- If no other application needs them, uninstall the packages:
 ```bash
-open -a XQuartz
-export DISPLAY=:0
-```
-3. Alternative display settings:
-```bash
-export DISPLAY=:0.0
-# or
-export DISPLAY=localhost:0
+brew uninstall freeglut glfw
+brew uninstall --cask xquartz
 ```
 
 ## Runtime Issues
 
-### OpenGL/GLUT Errors
+### OpenGL and Window Errors
 
-#### Segmentation Faults
-**Solutions:**
-1. Reinstall freeglut:
-```bash
-brew reinstall freeglut
-```
-2. Make sure XQuartz is running before starting the app
-3. Try running the app with the included script: `./run.sh`
+#### Could not open a window with OpenGL
+FishScanner needs OpenGL 2.1 on macOS and OpenGL 3.3 with compatibility profile on Windows and Linux.
 
-#### Graphics Driver Issues
-**Symptoms:** Black screen, graphical glitches, or crashes
 **Solutions:**
-1. Update your system software
-2. Reinstall OpenGL dependencies:
+1. Update your graphics driver (Windows, Linux) or system software (macOS)
+2. On Ubuntu with WSL, use X11:
 ```bash
-brew reinstall glfw
+export PYOPENGL_PLATFORM=glx
 ```
+
+#### Black screen, graphical glitches or crashes
+**Solutions:**
+1. Update your graphics driver or system software
+2. Run the setup script again to reinstall the Python packages
 
 ### Camera Problems
 

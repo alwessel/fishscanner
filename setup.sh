@@ -14,11 +14,11 @@ NC='\033[0m' # No Color
 MIN_DISK_SPACE_KB=500000  # 500MB in KB, matches the unit of df -k
 MIN_MEMORY=1000000000     # 1GB
 PYTHON_VERSION="3.12"
-BREW_PACKAGES=("glfw" "python@${PYTHON_VERSION}" "freeglut")
+BREW_PACKAGES=("python@${PYTHON_VERSION}")
 REQUIRED_DIRS=("photos" "ocean/patterns")
 
 # Progress tracking
-total_steps=8
+total_steps=7
 current_step=0
 
 # Logging
@@ -47,11 +47,6 @@ show_warning() {
 # Function to check if a command exists
 command_exists() {
     command -v "$1" >/dev/null 2>&1
-}
-
-# Function to check if XQuartz is installed
-xquartz_installed() {
-    [ -d "/Applications/XQuartz.app" ]
 }
 
 # Function to check system requirements
@@ -98,12 +93,6 @@ setup_shell_profile() {
     # Create profile if it doesn't exist
     touch "$profile"
     
-    # Add DISPLAY export if needed
-    if ! grep -q "export DISPLAY=:0" "$profile"; then
-        echo "export DISPLAY=:0" >> "$profile"
-        updated=true
-    fi
-    
     # Add Homebrew to PATH for Apple Silicon
     if [[ $(uname -m) == 'arm64' ]] && ! grep -q "opt/homebrew" "$profile"; then
         echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> "$profile"
@@ -141,13 +130,6 @@ install_dependencies() {
         echo -e "${BLUE}Installing $package...${NC}"
         brew install "$package" || error_exit "Failed to install $package"
     done
-    
-    # Install XQuartz if needed
-    if ! xquartz_installed; then
-        echo "Installing XQuartz..."
-        brew install --cask xquartz || error_exit "Failed to install XQuartz"
-        show_warning "You'll need to log out and log back in for XQuartz to work properly"
-    fi
 }
 
 # Function to setup Python environment
@@ -197,12 +179,7 @@ verify_installation() {
     fi
     
     # Check if all required packages are installed
-    python -c "import numpy, cv2, OpenGL, glfw" || error_exit "Missing required Python packages"
-    
-    # Check if XQuartz is running
-    if ! pgrep -f "XQuartz" >/dev/null && ! pgrep -f "Xorg" >/dev/null; then
-        show_warning "XQuartz is not running. You may need to log out and log back in"
-    fi
+    python -c "import numpy, cv2, OpenGL.GL, glfw, watchdog, pillow_heif" || error_exit "Missing required Python packages"
 }
 
 # Main installation process
@@ -225,9 +202,7 @@ main() {
     show_progress "Setup complete!"
     echo -e "${GREEN}✨ FishScanner has been successfully installed!${NC}"
     echo
-    echo "To start using FishScanner:"
-    echo "1. Log out and log back in (required for XQuartz)"
-    echo "2. Run ./run.sh to start the application"
+    echo "Run ./run.sh to start the application"
     echo
     echo "For troubleshooting, check:"
     echo "- Setup log: $LOG_FILE"
