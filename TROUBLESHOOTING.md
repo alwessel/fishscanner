@@ -72,6 +72,21 @@ Markers in the image are not found
 2. Make sure the entire template with all four corner markers is visible
 3. Use a photo in JPG, PNG or HEIC format. Files ending in `.jpeg` are ignored, rename them to `.jpg`
 
+### Upload Page Does Not Open on the Phone
+**Solutions:**
+1. Make sure that the phone and the computer are in the same Wi-Fi. Guest networks often block connections between devices
+2. Type the address with `http://`, not `https://`
+3. On macOS, allow incoming connections for Python if the firewall asks. This applies to all programs that use this Python version, you can revoke it in System Settings > Network > Firewall
+4. If the terminal shows `Upload page not available`, another program uses the port. Choose a different one:
+```bash
+UPLOAD_PORT=8080 ./run.sh
+```
+
+### Photo Is Rejected
+- `The photo is larger than 10 MB`: Choose a lower resolution in the camera app
+- `The ocean is full`: Delete photos from the `photos` folder, it can contain up to 100
+- `Too many wrong passwords`: Wait 5 minutes or restart FishScanner
+
 ### Virtual Environment Issues
 
 #### Activation Fails

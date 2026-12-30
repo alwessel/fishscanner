@@ -14,6 +14,7 @@ NC='\033[0m' # No Color
 PYTHON_VERSION="3.12"
 LOG_FILE="fishscanner.log"
 REQUIRED_DIRS=("photos" "ocean/patterns")
+upload_pid=""
 
 # Logging setup
 exec 1> >(tee -a "$LOG_FILE")
@@ -62,6 +63,13 @@ check_directories() {
     done
 }
 
+# Function to stop the upload page, runs whenever the script ends
+stop_upload_server() {
+    if [ -n "$upload_pid" ]; then
+        kill "$upload_pid" 2>/dev/null || true
+    fi
+}
+
 # Main function
 main() {
     show_progress "🐠 Starting FishScanner..."
@@ -96,6 +104,14 @@ main() {
         error_exit "OpenGL not working properly. Please run ./setup.sh to reinstall the Python packages"
     fi
     
+    # Start the web page for photos from a phone. FishScanner also runs without it.
+    trap stop_upload_server EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+    python3 -u upload_server.py &
+    upload_pid=$!
+
     # Run the application
     show_progress "Starting FishScanner application..."
     exit_code=0

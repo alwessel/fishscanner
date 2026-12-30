@@ -44,6 +44,27 @@ cd fishscanner
    - The fish will appear automatically in the ocean, also while the app is running
    - Delete a photo to make its fish swim away
 
+### Send photos from your phone
+
+`./run.sh` also starts a web page for uploading photos:
+
+1. Connect the phone and the computer to the same Wi-Fi. The hotspot of the phone works as well.
+2. Open the address shown in the terminal in the browser of the phone, for example `http://192.168.1.20:8000`
+3. Log in with the user name `fishscanner` and the password shown in the terminal. The password is an 8-digit number that changes with every start
+4. Take a photo or choose existing ones
+
+The page is available while FishScanner is running. A photo can have up to 10 MB. Uploads are rejected when the `photos` folder contains 100 photos, delete some to make room.
+
+The connection is not encrypted, so only use the page in a network you trust. After 10 wrong passwords, a device is locked out for 5 minutes.
+
+Set `UPLOAD_PORT` to use a different port:
+
+```bash
+UPLOAD_PORT=8080 ./run.sh
+```
+
+### Use a different folder
+
 To use a different folder for the photos, set the environment variable `PHOTOS_PATH` before you start the app:
 
 ```bash
@@ -64,6 +85,7 @@ run.bat
 
 ## 2026 Changes
 
+- `run.sh` starts a web page for uploading photos from a phone.
 - Window, keyboard and main loop use GLFW instead of GLUT. macOS no longer needs XQuartz.
 - The animation runs at 60 steps per second, also on faster displays.
 - `setup.cmd` checks for Python 3.12 and verifies the installed packages.
@@ -183,3 +205,4 @@ python main_ocean.py
 - `engine/`: Core application code
 - `ocean/`: Example aquarium implementation
 - `main_ocean.py`: Start of the application
+- `upload_server.py`: Web page for uploading photos from a phone

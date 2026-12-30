@@ -9,6 +9,10 @@ import time
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler, FileCreatedEvent, FileDeletedEvent
 
+# Small files can contain huge images that need several GB of memory. OpenCV reads the limit on import.
+MAX_IMAGE_PIXELS = 100_000_000
+os.environ['OPENCV_IO_MAX_IMAGE_PIXELS'] = str(MAX_IMAGE_PIXELS)
+
 import OpenGL.GL as gl
 import cv2
 import numpy as np
@@ -25,6 +29,7 @@ from ocean.drawingstatic import DrawingStatic
 
 # Register HEIF opener for HEIC support
 register_heif_opener()
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS // 2  # Pillow rejects images with more than twice this value
 
 # Global configuration
 PHOTOS_PATH = os.environ.get('PHOTOS_PATH', './photos')  # Folder to load and watch for new fish photos
@@ -225,7 +230,7 @@ def load_fish_from_files(
     for filename in files:
         try:
             if filename.lower().endswith('.heic'):
-                heif_file = Image.open(filename)
+                heif_file = Image.open(filename, formats=['HEIF'])  # Other formats could start external programs
                 rgb_image = heif_file.convert('RGB')
                 frame = cv2.cvtColor(np.array(rgb_image), cv2.COLOR_RGB2BGR)
             else:
@@ -286,7 +291,7 @@ class PhotoHandler(FileSystemEventHandler):
             time.sleep(3)
             if filename.lower().endswith('.heic'):
                 # Load HEIC files using pillow-heif
-                heif_file = Image.open(filename)
+                heif_file = Image.open(filename, formats=['HEIF'])  # Other formats could start external programs
                 # Convert to RGB format that OpenCV expects
                 rgb_image = heif_file.convert('RGB')
                 # Convert PIL image to OpenCV format
