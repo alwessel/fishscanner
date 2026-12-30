@@ -28,6 +28,12 @@ register_heif_opener()
 
 # Global configuration
 PHOTOS_PATH = os.environ.get('PHOTOS_PATH', './photos')  # Folder to load and watch for new fish photos
+if sys.platform == 'darwin':
+    # macOS reports file events with resolved absolute paths. Use the same form when loading,
+    # otherwise the fish of a deleted photo is not found.
+    PHOTOS_PATH = os.path.realpath(PHOTOS_PATH)
+
+PHOTO_EXTENSIONS = ('.jpg', '.heic', '.png')
 
 
 def create_back_layer(
@@ -212,12 +218,9 @@ def load_fish_from_files(
     :param bubble_texture: ID of bubble texture
     :return:
     """
-    # Load both JPG and HEIC files
     print(f'Loading fish using env param PHOTOS_PATH:  {PHOTOS_PATH} ...')
-    jpg_files = glob(f'{PHOTOS_PATH}/*.jpg')
-    heic_files = glob(f'{PHOTOS_PATH}/*.heic')
-    png_files = glob(f'{PHOTOS_PATH}/*.png')
-    files = jpg_files + heic_files + png_files
+    # Compare in lower case, iPhone photos are usually named IMG_1234.HEIC
+    files = [f for f in glob(os.path.join(PHOTOS_PATH, '*')) if f.lower().endswith(PHOTO_EXTENSIONS)]
 
     for filename in files:
         try:
@@ -256,7 +259,7 @@ class PhotoHandler(FileSystemEventHandler):
     def on_deleted(self, event):
          if isinstance(event, FileDeletedEvent):
             filename = event.src_path
-            if not (filename.lower().endswith('.jpg') or filename.lower().endswith('.heic') or filename.lower().endswith('.png')):
+            if not filename.lower().endswith(PHOTO_EXTENSIONS):
                 return
                 
             for drawing in list(self.fish_queue.queue):
@@ -272,7 +275,7 @@ class PhotoHandler(FileSystemEventHandler):
             return
             
         filename = event.src_path
-        if not (filename.lower().endswith('.jpg') or filename.lower().endswith('.heic') or filename.lower().endswith('.png')):
+        if not filename.lower().endswith(PHOTO_EXTENSIONS):
             return
             
         if filename in self.processed_files:
