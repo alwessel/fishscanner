@@ -3,7 +3,6 @@ from queue import Queue
 from typing import List
 
 import OpenGL.GL as gl
-import OpenGL.GLUT as glut
 import cv2
 import numpy as np
 
@@ -15,9 +14,11 @@ class Renderer:
     Core of the Engine
     """
 
-    def __init__(self):
+    def __init__(self, width: int, height: int):
         """
         Initialize OpenGL state
+        :param width: Width of the drawing area in pixels
+        :param height: Height of the drawing area in pixels
         """
         gl.glEnable(gl.GL_TEXTURE_2D)
         gl.glDisable(gl.GL_LIGHTING)
@@ -33,9 +34,6 @@ class Renderer:
         gl.glEnable(gl.GL_ALPHA_TEST)
         gl.glAlphaFunc(gl.GL_GREATER, 0.1)  # Only render pixels with alpha > 0.1
 
-        # Get current window dimensions
-        width = glut.glutGet(glut.GLUT_WINDOW_WIDTH)
-        height = glut.glutGet(glut.GLUT_WINDOW_HEIGHT)
         gl.glViewport(0, 0, width, height)
         gl.glMatrixMode(gl.GL_PROJECTION)
         gl.glLoadIdentity()
@@ -71,7 +69,6 @@ class Renderer:
         
         gl.glDepthMask(gl.GL_TRUE)  # Reset depth mask
         gl.glFlush()
-        glut.glutSwapBuffers()
 
     def animate(
             self,
@@ -93,8 +90,6 @@ class Renderer:
             drawing.animation()
             for child in drawing.get_child_sprites():
                 drawings_queue.put(child)
-
-        glut.glutPostRedisplay()
 
     @staticmethod
     def create_texture(image: np.ndarray) -> int:

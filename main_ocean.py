@@ -10,7 +10,6 @@ from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler, FileCreatedEvent, FileDeletedEvent
 
 import OpenGL.GL as gl
-import OpenGL.GLUT as glut
 import cv2
 import numpy as np
 from pillow_heif import register_heif_opener
@@ -19,6 +18,7 @@ from PIL import Image
 from engine.drawing import Drawing
 from engine.renderer import Renderer
 from engine.simplescanner import SimpleScanner
+from engine.window import Window, KEY_ESCAPE, KEY_LEFT, KEY_RIGHT
 from ocean.drawingfish import DrawingFish, FISH_SHADER_CODE
 from ocean.drawingseaweed import DrawingSeaweed, SEAWEED_SHADER_CODE
 from ocean.drawingstatic import DrawingStatic
@@ -87,14 +87,14 @@ def draw_complex_ocean(drawings_list: List[Drawing]) -> None:
     :return:
     """
     seaweed_shader_program = Renderer.create_shader(gl.GL_VERTEX_SHADER, SEAWEED_SHADER_CODE)
-    cleanup_and_exit.seaweed_shader = seaweed_shader_program
-    cleanup_and_exit.seaweed_textures = []
-    cleanup_and_exit.background_textures = []
+    cleanup.seaweed_shader = seaweed_shader_program
+    cleanup.seaweed_textures = []
+    cleanup.background_textures = []
 
     # Create and store background textures
     for image in ['back_down.png', 'back_middle.png', 'back_reef.png']:
         texture = Renderer.create_texture_from_file(f'ocean/images/{image}')
-        cleanup_and_exit.background_textures.append(texture)
+        cleanup.background_textures.append(texture)
         drawings_list.append(create_back_layer(f'ocean/images/{image}', -0.8))
 
     draw_sails(drawings_list, seaweed_shader_program)
@@ -103,7 +103,7 @@ def draw_complex_ocean(drawings_list: List[Drawing]) -> None:
     seaweed_images = ['seaweed_2.png', 'seaweed_1.png', 'seaweed_3.png']
     for image in seaweed_images:
         texture = Renderer.create_texture_from_file(f'ocean/images/{image}')
-        cleanup_and_exit.seaweed_textures.append(texture)
+        cleanup.seaweed_textures.append(texture)
         
         seaweed_texture = texture
         # Draw seaweed under the ship
@@ -157,9 +157,9 @@ def draw_simple_scene(drawings_list: List[Drawing], image_path: str) -> None:
     :param image_path: Path to the background image
     :return:
     """
-    cleanup_and_exit.background_textures = []
+    cleanup.background_textures = []
     texture = Renderer.create_texture_from_file(image_path)
-    cleanup_and_exit.background_textures.append(texture)
+    cleanup.background_textures.append(texture)
     drawings_list.append(create_back_layer(image_path, -0.8))
 
 
@@ -325,7 +325,7 @@ def watch_photos_directory(
     observer.start()
     
     # Store observer in cleanup function for access during exit
-    cleanup_and_exit.observer = observer
+    cleanup.observer = observer
     
     try:
         while True:
@@ -335,89 +335,74 @@ def watch_photos_directory(
     observer.join()
 
 
-def cleanup_and_exit():
+def cleanup():
     """
-    Cleanup function to be called before program exit
+    Release resources. Needs the OpenGL context, so call it before the window is closed.
     """
     # Stop the observer thread
-    if hasattr(cleanup_and_exit, 'observer'):
-        cleanup_and_exit.observer.stop()
-        cleanup_and_exit.observer.join()
+    if hasattr(cleanup, 'observer'):
+        cleanup.observer.stop()
+        cleanup.observer.join()
     
     # Clean up OpenGL resources
     # Delete shaders
-    if hasattr(cleanup_and_exit, 'fish_shader'):
-        gl.glDeleteProgram(cleanup_and_exit.fish_shader)
-    if hasattr(cleanup_and_exit, 'seaweed_shader'):
-        gl.glDeleteProgram(cleanup_and_exit.seaweed_shader)
+    if hasattr(cleanup, 'fish_shader'):
+        gl.glDeleteProgram(cleanup.fish_shader)
+    if hasattr(cleanup, 'seaweed_shader'):
+        gl.glDeleteProgram(cleanup.seaweed_shader)
     
     # Delete textures
     textures_to_delete = []
-    if hasattr(cleanup_and_exit, 'bubble_texture'):
-        textures_to_delete.append(cleanup_and_exit.bubble_texture)
-    if hasattr(cleanup_and_exit, 'seaweed_textures'):
-        textures_to_delete.extend(cleanup_and_exit.seaweed_textures)
-    if hasattr(cleanup_and_exit, 'background_textures'):
-        textures_to_delete.extend(cleanup_and_exit.background_textures)
+    if hasattr(cleanup, 'bubble_texture'):
+        textures_to_delete.append(cleanup.bubble_texture)
+    if hasattr(cleanup, 'seaweed_textures'):
+        textures_to_delete.extend(cleanup.seaweed_textures)
+    if hasattr(cleanup, 'background_textures'):
+        textures_to_delete.extend(cleanup.background_textures)
     
     if textures_to_delete:
         gl.glDeleteTextures(textures_to_delete)
     
     # Clean up VBO buffers from drawings
-    if hasattr(cleanup_and_exit, 'drawings_list'):
-        for drawing in cleanup_and_exit.drawings_list:
+    if hasattr(cleanup, 'drawings_list'):
+        for drawing in cleanup.drawings_list:
             if hasattr(drawing, '_vbo_vertices'):
                 drawing._vbo_vertices.delete()
             if hasattr(drawing, '_vbo_texcoords'):
                 drawing._vbo_texcoords.delete()
-    
-    # Close GLUT window
-    window = glut.glutGetWindow()
-    if window > 0:  # Only close if window exists
-        glut.glutDestroyWindow(window)
-    
-    # Exit normally with success code
-    os._exit(0)  # Use os._exit to avoid raising SystemExit exception
 
 
 def create_key_processor(
+        window: Window,
         drawings_list: List[Drawing],
         background_scenes: List[dict],
         current_scene_index: List[int]
-) -> Tuple[Callable, Callable]:
+) -> Callable[[int], None]:
     """
     Create function to process keyboard events
+    :param window: Window to close with ESC
     :param drawings_list: List of sprites to draw
     :param background_scenes: List of scene configurations
     :param current_scene_index: Mutable list to keep track of the current scene index
-    :return: Tuple of keyboard and special key handlers
+    :return: Keyboard handler
     """
 
-    def process_key(key: bytes, *_):
+    def process_key(key: int) -> None:
         """
-        Process regular keyboard events
-        :param key: Pressed key
-        :param _: Other parameters
+        Process a pressed key
+        :param key: Key code
         :return:
         """
-        if key == b'\x1b':  # esc
-            cleanup_and_exit()
-
-    def process_special_key(key: int, *_):
-        """
-        Process special keyboard events (arrow keys, function keys, etc.)
-        :param key: Special key code
-        :param _: Other parameters
-        :return:
-        """
-        if key == glut.GLUT_KEY_LEFT:  # left arrow
+        if key == KEY_ESCAPE:
+            window.request_close()
+        elif key == KEY_LEFT:
             current_scene_index[0] = (current_scene_index[0] - 1) % len(background_scenes)
             update_scene(drawings_list, background_scenes[current_scene_index[0]])
-        elif key == glut.GLUT_KEY_RIGHT:  # right arrow
+        elif key == KEY_RIGHT:
             current_scene_index[0] = (current_scene_index[0] + 1) % len(background_scenes)
             update_scene(drawings_list, background_scenes[current_scene_index[0]])
 
-    return process_key, process_special_key
+    return process_key
 
 
 def create_animation_function(
@@ -426,7 +411,6 @@ def create_animation_function(
         scanned_fish_queue: Queue,
         fish_queue: Queue,
         fish_limit: int,
-        timer_msec: int,
         fish_shader_program: int = 0,
         bubble_texture: int = 0,
 ) -> Callable:
@@ -437,14 +421,12 @@ def create_animation_function(
     :param scanned_fish_queue: Queue with scanning results (tuples of scanned_fish and filename)
     :param fish_queue: Queue to maintain order of fish
     :param fish_limit: Maximum amount of fish to draw
-    :param timer_msec: Timer interval value for animation
     :param fish_shader_program: ID of fish shader
     :param bubble_texture: ID of bubble texture
-    :return: Function in the format for the GLUT
+    :return: Function that performs one step of the animation
     """
-    def animate(value):
+    def animate():
         renderer.animate(drawings_list)
-        glut.glutTimerFunc(timer_msec, animate, 0)
 
         # Get fish scan from scanner thread
         if scanned_fish_queue.qsize() > 0:
@@ -468,17 +450,24 @@ def create_animation_function(
 
 
 def main():
-    # Initialize GLUT
-    glut.glutInit()
-    glut.glutInitDisplayMode(glut.GLUT_DOUBLE | glut.GLUT_RGB | glut.GLUT_DEPTH)
-    
-    # Request OpenGL 3.3 compatibility profile (instead of core profile)
-    glut.glutInitContextVersion(3, 3)
-    glut.glutInitContextProfile(glut.GLUT_COMPATIBILITY_PROFILE)
+    window = Window(800, 600, 'FishScanner')
+    try:
+        run_ocean(window)
+    except KeyboardInterrupt:
+        pass  # Ctrl+C in the terminal closes the application like ESC
+    finally:
+        cleanup()
+        window.close()
 
-    glut.glutInitWindowSize(800, 600)
-    glut.glutCreateWindow(b"FishScanner")
-    
+
+def run_ocean(window: Window) -> None:
+    """
+    Load the scene and the fish, then animate them until the window is closed
+    :param window: Window to draw in
+    :return:
+    """
+    width, height = window.framebuffer_size
+
     # Initialize OpenGL
     gl.glEnable(gl.GL_DEPTH_TEST)
     gl.glEnable(gl.GL_BLEND)
@@ -486,7 +475,7 @@ def main():
 
     # Initialize OpenGL context
     gl.glClearColor(0.1, 0.1, 0.2, 1.0)
-    gl.glViewport(0, 0, 800, 600)
+    gl.glViewport(0, 0, width, height)
     gl.glMatrixMode(gl.GL_PROJECTION)
     gl.glLoadIdentity()
     gl.glOrtho(-1, 1, -1, 1, -1, 1)
@@ -495,10 +484,9 @@ def main():
     
     scanner = SimpleScanner()
 
-    timer_msec = int(1000 / 60) # 60 times per second
-    renderer = Renderer()
+    renderer = Renderer(width, height)
     drawings_list = []
-    cleanup_and_exit.drawings_list = drawings_list  # Store for cleanup
+    cleanup.drawings_list = drawings_list  # Store for cleanup
     
     fish_queue = Queue() # Queue to maintain order of the fish
     fish_limit = 500 # Maximum amount of fish to draw
@@ -523,10 +511,7 @@ def main():
     ]
     current_scene_index = [0]
     
-    # Create display function first
-    glut.glutDisplayFunc(partial(renderer.render, drawings_list))
-    
-    # Then initialize the scene
+    # Initialize the scene
     update_scene(drawings_list, background_scenes[current_scene_index[0]])
 
     fish_shader_program = Renderer.create_shader(gl.GL_VERTEX_SHADER, FISH_SHADER_CODE)
@@ -534,24 +519,20 @@ def main():
     load_fish_from_files(scanner, drawings_list, fish_queue, fish_shader_program, bubble_texture)
 
     # Store resources in cleanup function for proper deletion
-    cleanup_and_exit.fish_shader = fish_shader_program
-    cleanup_and_exit.bubble_texture = bubble_texture
+    cleanup.fish_shader = fish_shader_program
+    cleanup.bubble_texture = bubble_texture
 
     # Start the file watcher thread
     watcher_thread = Thread(target=watch_photos_directory, args=(scanner, scanned_fish_queue, fish_queue))
     watcher_thread.daemon = True  # Thread will exit when main program exits
     watcher_thread.start()
 
-    glut.glutIgnoreKeyRepeat(True)
-    key_handler, special_key_handler = create_key_processor(drawings_list, background_scenes, current_scene_index)
-    glut.glutKeyboardFunc(key_handler)
-    glut.glutSpecialFunc(special_key_handler)
-    glut.glutTimerFunc(timer_msec, create_animation_function(renderer, drawings_list, scanned_fish_queue,
-                                                             fish_queue, fish_limit, timer_msec,
-                                                             fish_shader_program, bubble_texture), 0)
+    window.set_key_handler(create_key_processor(window, drawings_list, background_scenes, current_scene_index))
+    animate = create_animation_function(renderer, drawings_list, scanned_fish_queue, fish_queue, fish_limit,
+                                        fish_shader_program, bubble_texture)
 
     # Start the main loop
-    glut.glutMainLoop()
+    window.run(animate, partial(renderer.render, drawings_list))
 
 
 if __name__ == '__main__':

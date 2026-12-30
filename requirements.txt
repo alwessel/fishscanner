@@ -1,6 +1,6 @@
 numpy>=2.3.4
 opencv-python>=4.5.1.48,<5.0.0
-PyOpenGL==3.1.10
-glfw
+PyOpenGL>=4.0.0,<5
+glfw>=2.7,<3
 pillow-heif
-watchdog>=3.0.0
+watchdog>=3.0.0,<8

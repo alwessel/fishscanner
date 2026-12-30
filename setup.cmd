@@ -62,7 +62,7 @@ if errorlevel 1 (
 echo Verifying installation...
 python -c "import numpy, cv2, watchdog, pillow_heif; print('NumPy', numpy.__version__, '/ OpenCV', cv2.__version__)"
 if errorlevel 1 goto verify_failed
-python -c "import sys, OpenGL, OpenGL.GLUT as glut; print('PyOpenGL', OpenGL.__version__, '/ GLUT found:', bool(glut.glutInit)); sys.exit(not glut.glutInit)"
+python -c "import OpenGL, OpenGL.GL, glfw; print('PyOpenGL', OpenGL.__version__, '/ GLFW', glfw.get_version_string().decode())"
 if errorlevel 1 goto verify_failed
 
 :: Success message
