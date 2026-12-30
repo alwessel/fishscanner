@@ -66,6 +66,7 @@ export PYOPENGL_PLATFORM=glx
 ### Fish Does Not Appear
 ```
 Markers in the image are not found
+No fish added for photo: ...
 ```
 **Solutions:**
 1. Take the photo in good light, with the paper flat
@@ -83,6 +84,8 @@ UPLOAD_PORT=8080 ./run.sh
 ```
 
 ### Photo Is Rejected
+- `Corner markers not found`: See [Fish Does Not Appear](#fish-does-not-appear)
+- `The photo cannot be read`: The file is damaged or has more than 100 megapixels
 - `The photo is larger than 10 MB`: Choose a lower resolution in the camera app
 - `The ocean is full`: Delete photos from the `photos` folder, it can contain up to 100
 - `Too many wrong passwords`: Wait 5 minutes or restart FishScanner

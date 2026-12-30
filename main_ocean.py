@@ -248,6 +248,8 @@ def load_fish_from_files(
                                     fishName=filename)
                 drawings_list.append(drawing)
                 fish_queue.put(drawing)
+            else:
+                print(f'No fish added for photo: {filename}')
         except Exception as e:
             print(f'Error processing {filename}: {str(e)}')
             continue
@@ -309,6 +311,8 @@ class PhotoHandler(FileSystemEventHandler):
                 self.scanned_fish_queue.put((scanned_fish, filename))
                 self.processed_files.add(filename)
                 print(f'Processed image with filename: {filename}')
+            else:
+                print(f'No fish added for photo: {filename}')
         except Exception as e:
             print(f'Error processing {filename}: {str(e)}')
 

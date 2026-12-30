@@ -115,7 +115,8 @@ main() {
     # Run the application
     show_progress "Starting FishScanner application..."
     exit_code=0
-    python3 main_ocean.py || exit_code=$?
+    # -u shows messages immediately, otherwise they appear when the app ends
+    python3 -u main_ocean.py || exit_code=$?
 
     # Exit code 0 means normal termination (ESC pressed or window closed)
     if [ $exit_code -eq 0 ]; then

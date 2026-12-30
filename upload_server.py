@@ -1,7 +1,7 @@
 """
 Web page for sending fish photos from a phone to the photos folder.
 
-Started by run.sh together with FishScanner. Uses only the Python standard library.
+Started by run.sh together with FishScanner. Only saves photos with all four corner markers.
 The password is generated at every start and printed in the terminal.
 Environment variables:
     PHOTOS_PATH      folder for the photos (default: ./photos)
@@ -10,6 +10,7 @@ Environment variables:
 import base64
 import binascii
 import hmac
+import io
 import ipaddress
 import os
 import secrets
@@ -21,10 +22,24 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Timer
 
+# Small files can contain huge images that need several GB of memory. OpenCV reads the limit on import.
+MAX_IMAGE_PIXELS = 100_000_000  # Same as in main_ocean.py
+os.environ['OPENCV_IO_MAX_IMAGE_PIXELS'] = str(MAX_IMAGE_PIXELS)
+
+import cv2
+import numpy as np
+from pillow_heif import register_heif_opener
+from PIL import Image
+
+from engine.simplescanner import SimpleScanner
+
+register_heif_opener()
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS // 2  # Pillow rejects images with more than twice this value
+
 PHOTOS_PATH = os.environ.get('PHOTOS_PATH', './photos')
 PORT = int(os.environ.get('UPLOAD_PORT', '8000'))
 USER = 'fishscanner'
-PASSWORD = f'{secrets.randbelow(10 ** 8):08d}'
+PASSWORD = f'{secrets.randbelow(10 ** 6):06d}'
 MAX_FAILED_LOGINS = 10  # Wrong passwords per device until it is locked out
 LOCKOUT_SECONDS = 300
 MAX_CONNECTIONS = 32  # At the same time, from all devices
@@ -36,6 +51,7 @@ PHOTO_EXTENSIONS = ('.jpg', '.heic', '.png')  # Same as in main_ocean.py
 FOLDER_FULL = f'The ocean is full, there are already {MAX_PHOTOS} photos'
 
 save_lock = Lock()  # Parallel uploads must not exceed MAX_PHOTOS
+scan_lock = Lock()  # Decoded photos are large, check one at a time
 login_lock = Lock()
 failed_logins = {}  # IP address -> (number of wrong passwords, time of the last one)
 
@@ -112,6 +128,28 @@ def detect_extension(data: bytes) -> str | None:
     if data[:2] == b'\0\0' and data[4:8] == b'ftyp' and data[8:12] in (b'heic', b'heix', b'heim', b'heis', b'mif1', b'msf1'):
         return '.heic'
     return None
+
+
+def has_markers(data: bytes, extension: str) -> bool:
+    """
+    Check if FishScanner can find the four corner markers in the photo
+    :param data: Content of the file
+    :param extension: File extension with dot
+    :return: True if all markers are found. Raises an exception if the image cannot be read
+    """
+    with scan_lock:
+        if extension == '.heic':
+            frame = np.array(Image.open(io.BytesIO(data), formats=['HEIF']).convert('RGB'))
+        else:
+            frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                raise ValueError('Image cannot be decoded')
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        try:
+            SimpleScanner().scan(frame)
+        except ValueError:
+            return False
+        return True
 
 
 def is_folder_full() -> bool:
@@ -313,6 +351,18 @@ class UploadHandler(BaseHTTPRequestHandler):
         extension = detect_extension(data)
         if extension is None:
             self.reply(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, 'Only JPG, PNG and HEIC photos are supported')
+            return
+        try:
+            markers_found = has_markers(data, extension)
+        except Exception as e:
+            print(f'Rejected photo, it cannot be read: {e}')
+            self.reply(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, 'The photo cannot be read')
+            return
+        if not markers_found:
+            print('Rejected photo, corner markers not found')
+            self.reply(HTTPStatus.UNPROCESSABLE_ENTITY,
+                       'Corner markers not found. Please take the photo again: all four black squares '
+                       'have to be visible, sharp and without shadows')
             return
         try:
             name = save_photo(data, extension)

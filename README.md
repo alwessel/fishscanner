@@ -50,8 +50,8 @@ cd fishscanner
 
 1. Connect the phone and the computer to the same Wi-Fi. The hotspot of the phone works as well.
 2. Open the address shown in the terminal in the browser of the phone, for example `http://192.168.1.20:8000`
-3. Log in with the user name `fishscanner` and the password shown in the terminal. The password is an 8-digit number that changes with every start
-4. Take a photo or choose existing ones
+3. Log in with the user name `fishscanner` and the password shown in the terminal. The password is a 6-digit number that changes with every start
+4. Take a photo or choose existing ones. If the corner markers are not found, the page asks you to take the photo again
 
 The page is available while FishScanner is running. A photo can have up to 10 MB. Uploads are rejected when the `photos` folder contains 100 photos, delete some to make room.
 
