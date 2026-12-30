@@ -4,10 +4,7 @@ A magical application that brings your fish drawings to life in a virtual ocean!
 
 This project is based on the wonderful work by [David Svitov](https://github.com/david-svitov/fishscanner), who created the original FishScanner and the improved version of [jharsono](https://github.com/jharsono/fishscanner) that extends his creative vision to add support for HEIC images (from iPhones), live updates so you can add new fish without restarting the app, improve background detection, and make the experience even more delightful.
 
-I updated the scripts to run on windows 11 with Python 3.12
-
-> [jharsono](https://github.com/jharsono/fishscanner)
-
+This version runs on Windows 11, macOS and Linux with Python 3.12.
 
 ![Run example](./images/img1.png)
 
@@ -16,9 +13,8 @@ I updated the scripts to run on windows 11 with Python 3.12
 ```cmd
 git clone https://github.com/alwessel/fishscanner.git
 cd fishscanner
-# this expects Python 3.12 to be installed already.
-./setup.cmd
-
+REM Python 3.12 has to be installed already
+setup.cmd
 ```
 
 ## Installation (macOS)
@@ -44,13 +40,40 @@ cd fishscanner
 3. Add your fish
    - Take a photo of your drawing and save it to the `photos` folder
    - Supported formats: JPG, PNG and HEIC (iPhone photos)
-   - The fish will appear automatically in the ocean!
-   - Run the app: `./run.sh` or `./run.bat` (on Windows)
+   - Run the app: `./run.sh` (macOS) or `run.bat` (Windows). On Linux see [Manual Setup](#manual-setup)
+   - The fish will appear automatically in the ocean, also while the app is running
+   - Delete a photo to make its fish swim away
+
+To use a different folder for the photos, set the environment variable `PHOTOS_PATH` before you start the app:
+
+```bash
+# macOS and Linux
+PHOTOS_PATH=~/Pictures/fish ./run.sh
+```
+
+```cmd
+REM Windows
+set PHOTOS_PATH=C:\fish
+run.bat
+```
 
 ## Controls
 
 - **Arrow Keys**: Use left and right arrow keys to switch between different ocean scenes
 - **ESC**: Exit the application
+
+## 2026 Changes
+
+- Window, keyboard and main loop use GLFW instead of GLUT. macOS no longer needs XQuartz.
+- The animation runs at 60 steps per second, also on faster displays.
+- `setup.cmd` checks for Python 3.12 and verifies the installed packages.
+
+## 2025 Changes
+
+- Setup and run scripts for Windows
+- Support for PNG photos and the `PHOTOS_PATH` variable
+- Deleting a photo removes its fish
+- Up to 500 fish at the same time
 
 ## 2024 Changes
 
@@ -63,7 +86,6 @@ cd fishscanner
 
 ### Technical Updates
 - **Modernized Graphics Pipeline**:
-  - Window, keyboard and main loop based on GLFW, which runs natively on Windows, macOS and Linux
   - Improved state management and vertex array handling
   - Better performance with efficient filesystem monitoring
   - Updated dependencies for cross-platform compatibility
@@ -88,20 +110,16 @@ FishScanner is compatible with:
 ### Platform-Specific Notes
 
 #### macOS
-- Works on both Apple Silicon (M1/M2) and Intel processors
+- Works on both Apple Silicon and Intel processors
 - No additional configuration needed
 
 #### Windows
 - Requires OpenGL drivers (typically pre-installed)
 - May need to install Microsoft Visual C++ Redistributable if not already present
+- Does not work on Windows on ARM with Qualcomm Adreno graphics, see the [Troubleshooting Guide](TROUBLESHOOTING.md#windows-11-on-arm)
 
 #### Linux
-- Requires OpenGL development libraries
-  ```bash
-  # Ubuntu/Debian
-  sudo apt-get install python3-opengl
-  sudo apt-get install libgl1 libglu1-mesa
-  ```
+- Has no setup script, follow the [Manual Setup](#manual-setup)
 
 All core dependencies (numpy, OpenCV, PyOpenGL, etc.) are cross-platform compatible.
 
@@ -125,14 +143,25 @@ If you prefer manual installation or the setup script fails:
 
 1. Install system dependencies:
 ```bash
+# macOS
 brew install python@3.12
+# Ubuntu 24.04, also on WSL
+sudo apt-get install python3.12 python3.12-venv libgl1 libglib2.0-0
 ```
 
 2. Set up Python:
 ```bash
+# macOS and Linux
 python3.12 -m venv venv
 source venv/bin/activate
 python3 -m pip install -r requirements.txt
+```
+
+```cmd
+REM Windows
+py -3.12 -m venv venv
+venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
 ```
 
 3. Configure environment (only for Ubuntu on WSL):
@@ -141,9 +170,8 @@ echo "export PYOPENGL_PLATFORM=glx" >> ~/.bashrc
 # Open a new terminal afterwards
 ```
 
-4. Start the main script:
+4. Start the main script in the activated environment, press ESC to stop:
 ```bash
-echo Running FishScanner... press ESC to stop.
 python main_ocean.py
 ```
 
@@ -154,3 +182,4 @@ python main_ocean.py
 - `photos/`: Place your scanned fish drawings here
 - `engine/`: Core application code
 - `ocean/`: Example aquarium implementation
+- `main_ocean.py`: Start of the application

@@ -4,13 +4,13 @@ This guide covers common issues you might encounter while setting up and running
 
 ## Installation Issues
 
-### windows 11 on arm 
+### Windows 11 on ARM
 
-Currently the opengl code is not working an a Qualcomm Adrena graphic chip. As a workaround you can use wsl to start ubunutu and run it from there.
+The OpenGL code does not work on Qualcomm Adreno graphics chips. As a workaround, run FishScanner in Ubuntu on WSL, see [Manual Setup](README.md#manual-setup).
 
 ### Homebrew Installation Fails
 ```
-Error: Failed to install homebrew
+Error: Failed to install Homebrew
 ```
 **Solutions:**
 1. Check your internet connection
@@ -19,9 +19,11 @@ Error: Failed to install homebrew
 
 ### Python Installation Issues
 ```
-Error: python@3.12 is already installed
+Error: Python 3.12 not found
 ```
-**Solutions:**
+**Solution on Windows:** Install Python 3.12 from [python.org](https://www.python.org/downloads/) and run `setup.cmd` again.
+
+**Solutions on macOS:**
 1. Try unlinking and relinking Python:
 ```bash
 brew unlink python@3.12
@@ -61,44 +63,22 @@ export PYOPENGL_PLATFORM=glx
 1. Update your graphics driver or system software
 2. Run the setup script again to reinstall the Python packages
 
-### Camera Problems
-
-#### Camera Not Found
+### Fish Does Not Appear
 ```
-Error: Camera device not available
+Markers in the image are not found
 ```
 **Solutions:**
-1. Grant camera permissions:
-   - System Settings → Privacy & Security → Camera
-   - Enable for Terminal/IDE you're using
-2. Try different camera IDs:
-   - Open `main_ocean.py`
-   - Change `camera_id` parameter (try 0, 1, or 2)
-
-#### Poor Fish Detection
-**Solutions:**
-1. Ensure good lighting conditions
-2. Keep corner markers clearly visible
-3. Hold the paper steady and flat
-4. Make sure the entire template is visible in the camera
+1. Take the photo in good light, with the paper flat
+2. Make sure the entire template with all four corner markers is visible
+3. Use a photo in JPG, PNG or HEIC format. Files ending in `.jpeg` are ignored, rename them to `.jpg`
 
 ### Virtual Environment Issues
 
 #### Activation Fails
 ```
-Error: cannot activate virtual environment
+Error: Failed to activate virtual environment
 ```
-**Solutions:**
-1. Recreate the virtual environment:
-```bash
-rm -rf venv
-python3.12 -m venv venv
-source venv/bin/activate
-```
-2. Install dependencies again:
-```bash
-python3 -m pip install -r requirements.txt
-```
+**Solution:** Run `./setup.sh` (macOS) or `setup.cmd` (Windows) again. Both delete the folder `venv` and create it again. On Linux, delete the folder and repeat step 2 of the [Manual Setup](README.md#manual-setup).
 
 #### Missing Dependencies
 ```
@@ -115,12 +95,12 @@ python3 -m pip install -r requirements.txt --force-reinstall
 
 ### Slow Performance
 **Solutions:**
-1. Install optional performance package:
+1. Install the optional performance package in the activated virtual environment:
 ```bash
 python3 -m pip install PyOpenGL-accelerate
 ```
 2. Close other resource-intensive applications
-3. Ensure good lighting for better fish detection
+3. Remove photos from the `photos` folder, each fish takes additional time to draw
 
 ### Memory Issues
 **Solutions:**
@@ -130,10 +110,6 @@ python3 -m pip install PyOpenGL-accelerate
 
 ## Still Having Problems?
 
-If you're still experiencing issues:
-1. Check the [issues page](https://github.com/jharsono/fishscanner/issues) for similar problems
-2. Create a new issue with:
-   - Description of the problem
-   - Steps to reproduce
-   - Error messages
-   - Your system information (OS version, Python version)
+On macOS, `setup.log` and `fishscanner.log` contain the output of the last setup and the last run. On Windows, the messages are shown in the terminal.
+
+The [issues page of jharsono](https://github.com/jharsono/fishscanner/issues) covers the version this project is based on. Problems with the fish detection may be described there.
