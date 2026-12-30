@@ -14,11 +14,10 @@ NC='\033[0m' # No Color
 MIN_DISK_SPACE_KB=500000  # 500MB in KB, matches the unit of df -k
 MIN_MEMORY=1000000000     # 1GB
 PYTHON_VERSION="3.12"
-BREW_PACKAGES=("python@${PYTHON_VERSION}")
 REQUIRED_DIRS=("photos" "ocean/patterns")
 
 # Progress tracking
-total_steps=7
+total_steps=5
 current_step=0
 
 # Logging
@@ -83,53 +82,59 @@ check_system_requirements() {
     done
 }
 
-# Function to setup shell profile
-setup_shell_profile() {
-    show_progress "Setting up shell profile..."
-    
-    local profile="$HOME/.zshrc"
-    local updated=false
-    
-    # Create profile if it doesn't exist
-    touch "$profile"
-    
-    # Add Homebrew to PATH for Apple Silicon
-    if [[ $(uname -m) == 'arm64' ]] && ! grep -q "opt/homebrew" "$profile"; then
-        echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> "$profile"
-        updated=true
-    fi
-    
-    if [ "$updated" = true ]; then
-        show_warning "Shell profile updated. You'll need to restart your terminal or run: source $profile"
-    fi
+# Function to check if the required Python version starts
+python_installed() {
+    "python${PYTHON_VERSION}" -c "import venv" >/dev/null 2>&1
 }
 
-# Function to install/update Homebrew
-setup_homebrew() {
-    show_progress "Setting up Homebrew..."
-    
-    if ! command_exists brew; then
-        echo "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || error_exit "Failed to install Homebrew"
-        
-        if [[ $(uname -m) == 'arm64' ]]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
+# Function to make an installed Homebrew available that is not in the PATH
+load_homebrew() {
+    local brew_path
+    for brew_path in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        if [ -x "$brew_path" ]; then
+            eval "$("$brew_path" shellenv)"
+            return 0
         fi
-    else
-        echo "Updating Homebrew..."
-        brew update || show_warning "Failed to update Homebrew"
+    done
+    return 1
+}
+
+# Function to install Homebrew and add it to the PATH of new terminals
+install_homebrew() {
+    echo "Installing Homebrew..."
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || error_exit "Failed to install Homebrew"
+    load_homebrew || error_exit "Homebrew not found after installation"
+    
+    local profile="$HOME/.zprofile"
+    local line="eval \"\$($(command -v brew) shellenv)\""
+    if ! grep -qsF "$line" "$profile"; then
+        echo "$line" >> "$profile"
+        show_warning "Added Homebrew to $profile. Open a new terminal to use the brew command"
     fi
 }
 
-# Function to install system dependencies
-install_dependencies() {
-    show_progress "Installing system dependencies..."
+# Function to install Python with Homebrew if it is missing
+install_python() {
+    show_progress "Checking Python ${PYTHON_VERSION}..."
     
-    # Install Homebrew packages
-    for package in "${BREW_PACKAGES[@]}"; do
-        echo -e "${BLUE}Installing $package...${NC}"
+    if python_installed; then
+        echo "Python ${PYTHON_VERSION} is already installed"
+        return
+    fi
+    
+    if ! command_exists brew && ! load_homebrew; then
+        install_homebrew
+    fi
+    
+    # Homebrew may update itself before each installation, which can take minutes.
+    # Do that only if the installation fails with the current package list.
+    local package="python@${PYTHON_VERSION}"
+    echo -e "${BLUE}Installing $package...${NC}"
+    if ! HOMEBREW_NO_AUTO_UPDATE=1 brew install "$package"; then
+        show_warning "Installation failed, trying again after updating Homebrew"
+        brew update || show_warning "Failed to update Homebrew"
         brew install "$package" || error_exit "Failed to install $package"
-    done
+    fi
 }
 
 # Function to setup Python environment
@@ -137,7 +142,7 @@ setup_python() {
     show_progress "Setting up Python environment..."
     
     # Verify Python version
-    if ! command_exists "python${PYTHON_VERSION}"; then
+    if ! python_installed; then
         error_exit "Python ${PYTHON_VERSION} not found. Try running: brew link python@${PYTHON_VERSION}"
     fi
     
@@ -192,9 +197,7 @@ main() {
     
     # Run installation steps
     check_system_requirements
-    setup_shell_profile
-    setup_homebrew
-    install_dependencies
+    install_python
     setup_python
     verify_installation
     
